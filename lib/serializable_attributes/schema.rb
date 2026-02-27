@@ -105,7 +105,9 @@ module SerializableAttributes
       if defined?(ActiveRecord::VERSION) && ActiveRecord::VERSION::STRING >= '3.1'
         @model.send(:define_method, :attributes) do
           attributes = super().merge(send(data_field))
-          attributes.delete blob_field
+          # Rails 7.1 fix: Only delete blob_field for persisted records
+          # For new records, Rails 7.1 uses attributes to determine INSERT columns
+          attributes.delete(blob_field) unless new_record?
           attributes
         end
       end
