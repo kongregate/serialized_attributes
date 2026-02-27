@@ -89,8 +89,11 @@ module SerializableAttributes
       end
 
       @model.send(:define_method, :attribute_names) do
-        (super() + send(data_field).keys - [blob_field]).
-          map! { |s| s.to_s }.sort!
+        # Rails 7.1 fix: Keep blob_field in attribute_names for new records
+        # Rails 7.1's _create_record uses attribute_names to determine INSERT columns
+        names = super() + send(data_field).keys
+        names -= [blob_field] unless new_record?
+        names.map! { |s| s.to_s }.sort!
       end
 
       @model.send(:define_method, :read_attribute) do |attribute_name|
@@ -105,9 +108,7 @@ module SerializableAttributes
       if defined?(ActiveRecord::VERSION) && ActiveRecord::VERSION::STRING >= '3.1'
         @model.send(:define_method, :attributes) do
           attributes = super().merge(send(data_field))
-          # Rails 7.1 fix: Only delete blob_field for persisted records
-          # For new records, Rails 7.1 uses attributes to determine INSERT columns
-          attributes.delete(blob_field) unless new_record?
+          attributes.delete blob_field
           attributes
         end
       end
